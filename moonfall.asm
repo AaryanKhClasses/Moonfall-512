@@ -25,7 +25,7 @@ start:
 
     mov di, 320 * 170 + 110 ; Landing Platform
     mov cx, 100
-    mov al, 15
+    mov al, 150
     rep stosb
 
     mov word [ship_x], 158
@@ -38,18 +38,9 @@ start:
     call draw_ship
 
     game_loop:
-        mov ah, 0
-        int 0x1A
-        cmp dx, [last_tick]
-        je game_loop
-        mov [last_tick], dx
-
-        mov byte [ship_color], 0
-        call draw_ship
-
         mov ah, 0x01 ; Check keyboard without blocking
         int 0x16
-        jz physics
+        jz timer_check
 
         xor ah, ah
         int 0x16
@@ -57,39 +48,59 @@ start:
         cmp ah, 0x4B ; Left Arrow Key
         jne check_right
         cmp word [ship_x], 1
-        jbe physics
-        dec word [ship_x]
-        jmp physics
+        jbe timer_check
 
         mov byte [ship_color], 0
         call draw_ship
         dec word [ship_x]
         mov byte [ship_color], 14
         call draw_ship
-        jmp game_loop
+        jmp timer_check
 
         check_right:
             cmp ah, 0x4D
             jne check_up
             cmp word [ship_x], 316
-            jae physics
+            jae timer_check
+            mov byte [ship_color], 0
+            call draw_ship
             inc word [ship_x]
-            jmp physics
+            mov byte [ship_color], 14
+            call draw_ship
+            jmp timer_check
 
         check_up:
             cmp ah, 0x48
-            jne physics
-            sub byte [vy], 2
-            cmp byte [vy], -2
-            jge physics
-            mov byte [vy], -2
+            jne timer_check
+            mov byte [thrust_ticks], 3
+            jmp timer_check
+
+        timer_check:
+            mov ah, 0
+            int 0x1A
+            cmp dx, [last_tick]
+            je game_loop
+            mov [last_tick], dx
+            jmp physics
 
         physics:
-            cmp byte [vy], 2
-            jge move_ship
-            inc byte [vy]
+            cmp byte [thrust_ticks], 0
+            je apply_gravity
+            dec byte [thrust_ticks]
+
+            cmp byte [vy], -4
+            jle move_ship
+            dec byte [vy]
+            jmp move_ship
+
+            apply_gravity:
+                cmp byte [vy], 2
+                jge move_ship
+                inc byte [vy]
 
     move_ship:
+        mov byte [ship_color], 0
+        call draw_ship
         movsx ax, byte [vy]
         add [ship_y], ax
         cmp word [ship_y], 165
@@ -119,10 +130,35 @@ start:
         call draw_ship
     
     finished:
-        cli
-        .stop:
-            hlt
-            jmp .stop
+        mov ah, 0x01
+        int 0x16
+        jz finished
+
+        xor ah, ah
+        int 0x16
+        cmp ah, 0x13
+        jne finished
+
+    restart:
+        mov byte [ship_color], 0
+        call draw_ship
+        mov di, 320 * 170 + 110
+        mov cx, 100
+        mov al, 150
+        rep stosb
+
+        mov word [ship_x], 158
+        mov word [ship_y], 60
+        mov byte [vy], 0
+        mov byte [thrust_ticks], 0
+
+        mov ah, 0
+        int 0x1A
+        mov [last_tick], dx
+
+        mov byte [ship_color], 14
+        call draw_ship
+        jmp game_loop
 
 draw_ship:
     mov ax, [ship_y]
@@ -144,6 +180,7 @@ draw_ship:
 ship_x dw 158
 ship_y dw 60
 last_tick dw 0
+thrust_ticks db 0
 vy db 0
 ship_color db 14
 
