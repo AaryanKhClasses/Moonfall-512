@@ -28,14 +28,11 @@ start:
     mov al, 150
     rep stosb
 
-    mov word [ship_x], 158
-    mov word [ship_y], 60
-    mov word [vy], 0
-    mov byte [ship_color], 14
     mov ah, 0 ; Save Initial BIOS Timer Tick
     int 0x1A
     mov [last_tick], dx
     call draw_ship
+    call draw_fuel
 
     game_loop:
         mov ah, 0x01 ; Check keyboard without blocking
@@ -87,6 +84,11 @@ start:
             cmp byte [thrust_ticks], 0
             je apply_gravity
             dec byte [thrust_ticks]
+
+            cmp byte [fuel], 0
+            je apply_gravity
+            dec byte [fuel]
+            call draw_fuel
 
             cmp byte [vy], -4
             jle move_ship
@@ -151,6 +153,7 @@ start:
         mov word [ship_y], 60
         mov byte [vy], 0
         mov byte [thrust_ticks], 0
+        mov byte [fuel], 100
 
         mov ah, 0
         int 0x1A
@@ -158,6 +161,7 @@ start:
 
         mov byte [ship_color], 14
         call draw_ship
+        call draw_fuel
         jmp game_loop
 
 draw_ship:
@@ -167,15 +171,30 @@ draw_ship:
     add ax, [ship_x]
     mov di, ax
     mov cx, 5
+    mov al, [ship_color]
 
     .draw_row:
-        mov al, [ship_color]
-        mov byte [es:di], al
-        mov byte [es:di + 1], al
-        mov byte [es:di + 2], al
-        add di, 320
+        stosb
+        stosb
+        stosb
+        add di, 317
         loop .draw_row
         ret
+
+draw_fuel:
+    mov di, 320 * 190 + 135
+    mov cx, 50
+    mov al, 8
+    rep stosb
+
+    mov al, [fuel]
+    shr al, 1
+    xor ah, ah
+    mov cx, ax
+    mov di, 320 * 190 + 135
+    mov al, 10
+    rep stosb
+    ret
 
 ship_x dw 158
 ship_y dw 60
@@ -183,6 +202,9 @@ last_tick dw 0
 thrust_ticks db 0
 vy db 0
 ship_color db 14
+fuel db 100
 
+%assign CODE_SIZE ($ - $$)
+%warning "Code and data size before padding: " %+ CODE_SIZE
 times 510 - ($ - $$) db 0
 dw 0xAA55
