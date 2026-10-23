@@ -33,6 +33,7 @@ start:
     mov [last_tick], dx
     call draw_ship
     call draw_fuel
+    call draw_speed
 
     game_loop:
         mov ah, 0x01 ; Check keyboard without blocking
@@ -70,7 +71,6 @@ start:
             cmp ah, 0x48
             jne timer_check
             mov byte [thrust_ticks], 3
-            jmp timer_check
 
         timer_check:
             mov ah, 0
@@ -78,7 +78,6 @@ start:
             cmp dx, [last_tick]
             je game_loop
             mov [last_tick], dx
-            jmp physics
 
         physics:
             cmp byte [thrust_ticks], 0
@@ -87,11 +86,11 @@ start:
 
             cmp byte [fuel], 0
             je apply_gravity
-            dec byte [fuel]
-            call draw_fuel
 
             cmp byte [vy], -4
             jle move_ship
+            dec byte [fuel]
+            call draw_fuel
             dec byte [vy]
             jmp move_ship
 
@@ -105,6 +104,7 @@ start:
         call draw_ship
         movsx ax, byte [vy]
         add [ship_y], ax
+        call draw_speed
         cmp word [ship_y], 165
         jae landing_check
         mov byte [ship_color], 14
@@ -162,6 +162,7 @@ start:
         mov byte [ship_color], 14
         call draw_ship
         call draw_fuel
+        call draw_speed
         jmp game_loop
 
 draw_ship:
@@ -187,13 +188,26 @@ draw_fuel:
     mov al, 8
     rep stosb
 
-    mov al, [fuel]
-    shr al, 1
-    xor ah, ah
-    mov cx, ax
+    mov cl, [fuel]
+    shr cl, 1
+    xor ch, ch
     mov di, 320 * 190 + 135
     mov al, 10
     rep stosb
+    ret
+
+draw_speed:
+    mov di, 320 * 185 + 155
+    mov cx, 7
+    mov al, 8
+    rep stosb
+
+    mov al, [vy]
+    add al, 4
+    xor ah, ah
+    add ax, 320 * 185 + 155
+    mov di, ax
+    mov byte [es:di], 14
     ret
 
 ship_x dw 158
